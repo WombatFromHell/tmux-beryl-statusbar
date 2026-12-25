@@ -22,7 +22,7 @@ start_server() {
   ensure_tmp
   export TMUX_TMPDIR="$T" HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config"
   SOCK="$T/tmux-$(id -u)/default"
-  mkdir -p -m 700 "${SOCK%/*}"
+  mkdir -p "${SOCK%/*}" && chmod 700 "${SOCK%/*}"
   mkdir -p "$HOME" # tmux rejects non-700 socket dirs
   # Start the server in a subshell with extra FDs closed so the
   # daemonized server does not inherit the bats pipes (which would
@@ -94,7 +94,14 @@ load_conf() {
 
   mkdir -p "$HOME/.config/tmux/scripts"
   printf '#!/bin/sh\nexit 0\n' >"$HOME/.config/tmux/scripts/statusbar.sh"
-  chmod +x "$HOME/.config/tmux/scripts/statusbar.sh"
+  # 03-keys.conf runs autolock.sh at source time; the real one spawns a
+  # polling daemon, so tests get a no-op stub (a failed run-shell would put
+  # panes into view-mode and hijack every -K key test).
+  printf '#!/bin/sh\nexit 0\n' >"$HOME/.config/tmux/scripts/autolock.sh"
+  chmod +x "$HOME/.config/tmux/scripts/"{statusbar.sh,autolock.sh}
+  cp "$BATS_TEST_DIRNAME/../scripts/"{bell.sh,floax-attach.sh,floax-cleanup.sh,_env.bash} \
+    "$HOME/.config/tmux/scripts/"
+  chmod +x "$HOME/.config/tmux/scripts/"{floax-attach.sh,floax-cleanup.sh}
 
   cp "$BATS_TEST_DIRNAME/../tmux.conf" "$T/tmux.conf" &&
     cp -r "$BATS_TEST_DIRNAME/../conf.d" "$HOME/.config/tmux/" &&

@@ -246,7 +246,10 @@ _sb_fetch() {
   sb_room=1 # force the segment into the candidate
   # @sb_out is one server-wide scratch option: measure only while holding the lock,
   # or a draw running at the same moment reads this job's text as its own.
-  sb_room=$( _sb_lock; _sb_room "$(compose_metrics)$(_sb_time 1 "$date_str" "$clock")" )
+  sb_room=$(
+    _sb_lock
+    _sb_room "$(compose_metrics)$(_sb_time 1 "$date_str" "$clock")"
+  )
   [[ $sb_room =~ ^-?[0-9]+$ ]] || sb_room=
   _sb_write "$1" "$(compose_metrics)"
   tmux refresh-client -S

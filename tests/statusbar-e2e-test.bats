@@ -41,7 +41,11 @@ row_nonempty() { [[ -n "$(obs_row)" ]]; }
 # is composed by the detached pull, so right after a resize the bar can briefly
 # carry a block sized for the old client; the narrow-client claims are about the
 # steady state, not that transient frame.
-row_fits() { local row; row="$(obs_row)"; [[ -n $row && $row != *'<'* && $row != *'>'* ]]; }
+row_fits() {
+  local row
+  row="$(obs_row)"
+  [[ -n $row && $row != *'<'* && $row != *'>'* ]]
+}
 # Decorated ready-state draw: metric blocks (%) and calendar (MM.DD) present
 # in the right-aligned block (assert on the suffix so pane-title dots
 # can't interfere).

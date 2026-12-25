@@ -1,6 +1,7 @@
 # DESIGN — tmux-beryl: what each feature does and where it lives
 
-tmux 3.8 (display-popup, list markers, `#{client_width}`). Catppuccin Mocha palette,
+tmux 3.9 (modal floating panes replace popups; `display-popup` remains as a
+compatibility command, list markers, `#{client_width}`). Catppuccin Mocha palette,
 Nerd Font glyphs. Every claim names the owning file or the greppable symbol —
 name over line number, so this stays true as the files move.
 
@@ -111,8 +112,7 @@ Composition is split so it is testable without tmux:
   reads them in a single `tmux display` call (`_sb_opts`), the library takes
   them as inputs. Same for `@clock-format` (`_sb_clock_fmt` maps 12/24). The palette
   also pins the chrome outside the bar: `message-style`, `mode-style`,
-  `pane-active-border-style` (teal marks the selected pane), `pane-border-style`,
-  `popup-style`, `popup-border-style`.
+  `pane-active-border-style` (teal marks the selected pane), `pane-border-style`.
 - The time block (calendar + clock) is composed in the script, since it is
   static per pull; `date` is read by the consumer, never by the library, so the
   block stays fixture-testable.
@@ -175,8 +175,9 @@ unset reverts to tmux's compiled-in default (`C-b`), not the conf's `C-s`.
 `monitor-bell on` + `bell-action any` + `visual-bell off`, and the `alert-bell`
 hook delegates everything to `bell.sh`, which is the single owner of the
 per-window `@bell` flag: it plays a sound (`paplay`, else `afplay`) and arms that
-window's dot. The floax session gets a global `@floax_bell` instead, because it
-is not in the tab list. One dot per tab per period: `@bell` is a boolean, so a
+window's dot. The floax sessions (`floax-N`) get a global `@floax_bell`
+instead, because they are not in the tab list. One dot per tab per period:
+`@bell` is a boolean, so a
 second bell in the same period cannot re-arm it.
 
 Acknowledgement clears it: selecting a window (`session-window-changed` →
@@ -188,21 +189,33 @@ referenced once per chip branch so the styling lives in one place.
 
 ## 6. floax floating pane
 
-`M-p` toggles the popup: from inside floax it detaches the client (the session
-persists), otherwise it ensures the session exists, clears `@floax_bell`, and opens
-a `display-popup` at 80% x 80% with a rounded border, running a nested
-`tmux attach-session -t floax`. The nested client renders the persistent `floax`
-session's status bar, which is the tab bar. A `session-created` hook clears that
-session's own `status-left`/`status-right` so only the tab bar shows. The bar is
-shown only while floax has more than one window — `window-linked`/`window-unlinked`
-hooks flip `set -t floax status on|off` (both run after the window list updates, and
-`window-closed` is avoided because it is master-only).
+`M-p` toggles the popup: from inside a `floax-N` session it detaches the client
+(the session persists), otherwise it clears `@floax_bell` and opens a
+`display-popup` at 80% x 80% with a rounded border running `floax-attach.sh`.
+That script allocates the outer session's per-session floax session on first
+use — the smallest free number, stored as sticky `@floax_id` on the outer
+session — and reattaches to it on every `M-p`, recreating it if it was killed;
+the attach target is exact (`=floax-N`) so a sibling cannot hijack it. Each
+floax-N carries `@floax_owner`, and a `session-closed` hook runs
+`floax-cleanup.sh`, which kills the floax sessions owned by the session that
+just died; freed numbers are reused. On tmux 3.9 the popup is a *modal floating
+pane* — one per window, surviving client detach; windows of one outer session
+share its floax-N. The nested client renders the floax session's status bar,
+which is the tab bar. A `session-created` hook clears that session's own
+`status-left`/`status-right` so only the tab bar shows. The bar is shown only
+while the floax session has more than one window — `window-linked`/`window-unlinked`
+hooks flip `set status on|off` (both run after the window list updates, and
+`window-closed` is avoided because it is master-only). Guards match the
+`floax-[0-9]*` glob, so a session named `floax` itself is no longer special.
 
 Tabs are keyboard-driven, deliberately: the popup pane is flagged
 `PANE_CAPTUREALLKEYS`, which forwards non-mouse keys into the nested client but
 never mouse keys, so `#[range=window|…]` clicks cannot switch floax windows.
 `M-h`/`M-l` do reach the nested client and move its active window; the tab bar
 is the visual indicator of which one is active.
+The prefix is captured too, so `C-s c` while the modal is focused creates the
+window inside floax; switch outer windows with the mouse or `select-window` to
+give a second window its own modal pane.
 
 ## 7. Terminal defaults (`02-core.conf`)
 
@@ -270,6 +283,13 @@ it is a helper, not a gate, and nothing in `tests/` runs it.
   `autolock.sh` falls back to its pidfile for daemon idempotence.
 - The Darwin parsers and the Intel iGPU provider are live code (the owner runs
   macOS on an Intel iGPU) — they are not dead code to delete.
+- The floax modal pane is per-window (tmux 3.9): `M-p` from a second window opens
+  a second nested client, and the global `@floax_visible` flag desyncs when the
+  first popup closes — cosmetic (it only gates `@floax_bell` on focus-in), so no
+  per-window bookkeeping.
+- Renaming an outer session after allocation leaves its floax-N's
+  `@floax_owner` stale, so `session-closed` cleanup leaks it (kill it by
+  hand); allocation reuses numbers freed by a kill.
 
 ## Docs map
 

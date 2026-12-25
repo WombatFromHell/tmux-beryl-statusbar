@@ -110,7 +110,7 @@ row_lacks() { [[ "$(obs_row)" != *"$1"* ]]; }
   local v
   v="$(sl_cmd)"
   [[ $v == 'cat - '*… ]]
-  ((${#v} <= 17)) # 15 chars, or 17 bytes in a C locale (the ellipsis is 3)
+  ((${#v} <= 17))               # 15 chars, or 17 bytes in a C locale (the ellipsis is 3)
   [[ $v == 'cat - aaaaaaaa…' ]] # 14 chars + the ellipsis
 }
 
@@ -199,8 +199,8 @@ row_lacks() { [[ "$(obs_row)" != *"$1"* ]]; }
   attach_observer
   wait_until 15 row_ready
   wait_until 15 row_has 'cat - '
-  [[ "$(obs_row)" == *'cat - #[bg=red]'* ]]       # the text survives as typed
-  [[ "$(obs_esc)" != *$'\033[41m'* ]]             # and painted nothing red
+  [[ "$(obs_row)" == *'cat - #[bg=red]'* ]] # the text survives as typed
+  [[ "$(obs_esc)" != *$'\033[41m'* ]]       # and painted nothing red
 }
 
 @test "cmd: argv that looks like a tmux format is not expanded" {
@@ -267,6 +267,7 @@ row_lacks() { [[ "$(obs_row)" != *"$1"* ]]; }
 # unit tier: _sb_strip is pure (statusbar-lib.bash), so it is sourced directly.
 
 @test "_sb_strip: drops leading wrappers, their flags and env assignments" {
+  # shellcheck disable=SC1091
   source "$DIR/../scripts/statusbar-lib.bash"
   local re='^(sudo|doas|nohup|nice|time|command|exec|env|python[0-9.]*)$'
   [[ "$(_sb_strip "$re" 'sudo python3 foo.py')" == 'foo.py' ]]
@@ -278,11 +279,12 @@ row_lacks() { [[ "$(obs_row)" != *"$1"* ]]; }
 }
 
 @test "_sb_strip: only strips from the front, and never to nothing" {
+  # shellcheck disable=SC1091
   source "$DIR/../scripts/statusbar-lib.bash"
   local re='^(sudo|env|python[0-9.]*)$'
   [[ "$(_sb_strip "$re" 'make python3 x')" == 'make python3 x' ]] # not a leading word
   [[ "$(_sb_strip "$re" 'vim foo')" == 'vim foo' ]]
-  [[ "$(_sb_strip "$re" 'sudo')" == sudo ]]                      # all wrapper: keep it
+  [[ "$(_sb_strip "$re" 'sudo')" == sudo ]] # all wrapper: keep it
   [[ "$(_sb_strip "$re" 'sudo -E')" == 'sudo -E' ]]
-  [[ "$(_sb_strip '' 'sudo vim')" == 'sudo vim' ]]               # empty regex: off
+  [[ "$(_sb_strip '' 'sudo vim')" == 'sudo vim' ]] # empty regex: off
 }

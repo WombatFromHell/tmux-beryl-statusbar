@@ -39,10 +39,10 @@ elif command -v afplay >/dev/null 2>&1; then
   afplay /System/Library/Sounds/Glass.aiff &
 fi
 
-# floax isn't in the tab list, so it gets a global flag shown in status-right
-if [ "$sess" = floax ]; then
-  tmux set -g @floax_bell 1
-else
-  tmux set -w -t "$win" @bell 1
-fi
+# floax-N sessions aren't in the tab list, so they get a global flag shown
+# in status-right
+case $sess in
+floax-[0-9]*) tmux set -g @floax_bell 1 ;;
+*) tmux set -w -t "$win" @bell 1 ;;
+esac
 tmux refresh-client -S
